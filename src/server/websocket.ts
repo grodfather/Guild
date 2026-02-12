@@ -9,6 +9,26 @@ export function createWebSocketServer(httpServer: Server, manager: AgentManager)
   const wss = new WebSocketServer({ server: httpServer, path: '/ws' });
   const clients = new Set<WebSocket>();
 
+  // Heartbeat: ping all clients every 30s, terminate if no pong received
+  const HEARTBEAT_INTERVAL = 30_000;
+  const aliveMap = new WeakMap<WebSocket, boolean>();
+
+  const heartbeat = setInterval(() => {
+    for (const client of clients) {
+      if (aliveMap.get(client) === false) {
+        // No pong received since last ping — connection is dead
+        console.log('[WS] Terminating stale client (no pong)');
+        client.terminate();
+        clients.delete(client);
+        continue;
+      }
+      aliveMap.set(client, false);
+      client.ping();
+    }
+  }, HEARTBEAT_INTERVAL);
+
+  wss.on('close', () => clearInterval(heartbeat));
+
   // In-memory output buffer per agent (survives page refreshes, not server restarts)
   const outputBuffers = new Map<string, OutputLine[]>();
   const MAX_BUFFER = 200;
@@ -58,6 +78,8 @@ export function createWebSocketServer(httpServer: Server, manager: AgentManager)
 
   wss.on('connection', (ws) => {
     clients.add(ws);
+    aliveMap.set(ws, true);
+    ws.on('pong', () => aliveMap.set(ws, true));
     console.log(`[WS] Client connected (${clients.size} total)`);
 
     // Send full state on connect

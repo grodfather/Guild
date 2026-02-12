@@ -26,6 +26,8 @@ const pick = a => a[Math.floor(Math.random() * a.length)];
 // ===== WebSocket =====
 let ws = null;
 let reconnectTimer = null;
+let lastServerMsg = 0;   // timestamp of last message from server
+let livenessTimer = null; // checks for dead connections
 
 function wsConnect() {
   const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
@@ -34,10 +36,20 @@ function wsConnect() {
   ws.onopen = () => {
     console.log('[WS] Connected');
     setConnStatus(true);
+    lastServerMsg = Date.now();
     if (reconnectTimer) { clearTimeout(reconnectTimer); reconnectTimer = null; }
+    // Start liveness check — if no data from server in 45s, reconnect
+    if (livenessTimer) clearInterval(livenessTimer);
+    livenessTimer = setInterval(() => {
+      if (Date.now() - lastServerMsg > 45000) {
+        console.log('[WS] Connection seems dead (no server messages in 45s), reconnecting...');
+        ws.close();
+      }
+    }, 10000);
   };
 
   ws.onmessage = (e) => {
+    lastServerMsg = Date.now();
     try {
       const msg = JSON.parse(e.data);
       handleServerMessage(msg);
@@ -49,6 +61,7 @@ function wsConnect() {
   ws.onclose = () => {
     console.log('[WS] Disconnected');
     setConnStatus(false);
+    if (livenessTimer) { clearInterval(livenessTimer); livenessTimer = null; }
     reconnectTimer = setTimeout(wsConnect, 3000);
   };
 
@@ -60,6 +73,15 @@ function wsConnect() {
 function wsSend(msg) {
   if (ws && ws.readyState === WebSocket.OPEN) {
     ws.send(JSON.stringify(msg));
+  } else {
+    // Connection is dead — show feedback and trigger reconnect
+    if (S.aid && S.tab === 'terminal') {
+      appendTermLine({ type: 'warning', text: 'Connection lost — reconnecting...', timestamp: Date.now() });
+    }
+    if (!reconnectTimer) {
+      if (ws) ws.close();
+      reconnectTimer = setTimeout(wsConnect, 500);
+    }
   }
 }
 
