@@ -1,0 +1,6 @@
+node_modules/
+dist/
+.env
+data/guild-state.json
+debug.log
+workspace/

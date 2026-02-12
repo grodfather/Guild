@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CODERS GUILD — Agent Orchestrator</title>
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323&family=Share+Tech+Mono&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/css/guild.css">
+</head>
+<body>
+<div class="app">
+<header class="header">
+  <div class="logo"><div class="logo-icon">🏰</div><div><h1 id="h-title">CODERS GUILD</h1><div class="subtitle" id="h-sub">MULTI-AGENT ORCHESTRATOR v0.2</div></div></div>
+  <div class="header-stats">
+    <div class="stat">GUILD <span class="stat-val sv-g" id="s-ag">0</span></div>
+    <div class="stat">COMMITS <span class="stat-val sv-g" id="s-cm">0</span></div>
+    <div class="stat">FLAGGED <span class="stat-val sv-a" id="s-fl">0</span></div>
+    <div class="stat">ERRORS <span class="stat-val sv-r" id="s-er">0</span></div>
+    <div class="stat">GUILD XP <span class="stat-val sv-gold" id="s-gxp">0</span></div>
+    <span class="conn-status disconnected" id="conn-st">OFFLINE</span>
+  </div>
+  <button class="party-link" id="btn-party" title="View your party">⬡ YOUR PARTY</button>
+  <div class="user-badge" id="user-badge" title="Click to configure"><div><div class="rank">★ <span id="u-rank">GUILD MASTER</span></div><div class="uname" id="u-name">Grodfather</div></div></div>
+</header>
+
+<aside class="sidebar">
+  <div class="ph"><div class="pt pt-g">⚔ PARTY MEMBERS</div><button class="btn-sm" id="btn-summon">+ SUMMON</button></div>
+  <div class="agent-list" id="alist"></div>
+  <div class="legend">
+    <div class="legend-i"><div class="ld ld-run"></div>Running</div>
+    <div class="legend-i"><div class="ld ld-aw"></div>Awaiting</div>
+    <div class="legend-i"><div class="ld ld-idle"></div>Idle</div>
+    <div class="legend-i"><div class="ld ld-err"></div>Error</div>
+    <div class="legend-i"><div class="ld" style="background:var(--amber);animation:trapped 0.8s ease-in-out infinite"></div>Trapped</div>
+    <div class="legend-i"><div class="ld" style="background:var(--cyan);animation:needs-input 1s ease-in-out infinite"></div>Needs Input</div>
+  </div>
+</aside>
+
+<main class="main">
+  <div class="mtabs">
+    <button class="tab" data-tab="chart">⬡ YOUR PARTY</button>
+    <button class="tab active" data-tab="terminal">▸ TERMINAL</button>
+    <button class="tab" data-tab="profile">◆ PROFILE</button>
+    <button class="tab" data-tab="files">☰ ARMOURY</button>
+    <button class="tab" data-tab="config">⚙ CONFIG</button>
+  </div>
+  <div class="mc">
+    <div class="org-chart" id="t-chart" style="display:none"></div>
+    <div class="tv vis" id="t-terminal" style="display:flex">
+      <div class="th"><div class="th-info"><div class="th-port" id="tm-p">🧙</div><div><div class="th-name" id="tm-n">Select an agent...</div><div class="th-stats" id="tm-s"></div></div></div>
+      <div class="th-ctrl"><button class="tbtn" id="b-pause">⏸ PAUSE</button><button class="tbtn" id="b-restart">↻ RESTART</button><button class="tbtn" id="b-toguild">🏰 TO GUILD</button><button class="tbtn dng" id="b-banish">✕ BANISH</button></div></div>
+      <div class="tout" id="tm-out"></div>
+    </div>
+    <div class="pp" id="t-profile"></div>
+    <div class="fp" id="t-files"><div style="padding:6px 0;color:var(--amber);font-family:'Press Start 2P',cursive;font-size:8px;letter-spacing:1px">WORKSPACE FILESYSTEM</div><div class="ft" id="ftree"></div></div>
+    <div class="cp" id="t-config"></div>
+  </div>
+</main>
+
+<aside class="overseer">
+  <div class="ph"><div class="pt pt-c">👁 THE OVERSEER</div><div class="ov-st"><div class="ov-dot"></div>WATCHING</div></div>
+  <div class="ov-feed" id="ov-feed"></div>
+  <div class="ov-sum" id="ov-sum"></div>
+</aside>
+
+<div class="cmdbar">
+  <span class="cmd-p">GUILD ▸</span>
+  <input class="cmd-i" id="cmd" type="text" placeholder="Type a command... (try 'help')" autofocus>
+  <div class="cmd-h"><div class="ch"><kbd>summon</kbd></div><div class="ch"><kbd>all &lt;msg&gt;</kbd></div><div class="ch"><kbd>equip</kbd></div><div class="ch"><kbd>help</kbd></div></div>
+</div>
+</div>
+
+<div class="mo" id="m-summon"><div class="modal">
+  <h2>⚔ SUMMON NEW GUILD MEMBER</h2>
+  <div class="cprev" id="cprev"><div class="cprev-i" id="pv-i">❓</div><div class="cprev-inf"><div class="cprev-n" id="pv-n">Unnamed Agent</div><div class="cprev-d" id="pv-d">Configure your new guild member below</div><div class="cprev-t" id="pv-t"></div></div></div>
+  <div style="text-align:center;margin-bottom:14px"><button class="btn btn-g" id="b-rand">🎲 RANDOM CHARACTER</button></div>
+  <div class="mf"><label>AGENT NAME</label><input type="text" id="n-name" placeholder="e.g. FINRA-Compliance"></div>
+  <div class="mf"><label>RACE</label><div class="cgrid" id="g-race"></div></div>
+  <div class="mf"><label>GENDER</label><div class="cgrid" id="g-gender"></div></div>
+  <div class="mf"><label>CLASS</label><div class="cgrid" id="g-class"></div></div>
+  <div class="mf"><label>INITIAL QUEST</label><textarea id="n-task" rows="2" placeholder="Describe the agent's mission..."></textarea></div>
+  <div class="mf"><label>PARENT (optional — sub-agent)</label><select id="n-parent"><option value="">— None (top-level) —</option></select></div>
+  <div class="ma"><button class="btn btn-x" id="b-cs">CANCEL</button><button class="btn btn-p" id="b-cf">⚔ SUMMON</button></div>
+</div></div>
+
+<div class="mo" id="m-rename"><div class="modal">
+  <h2>✏ RENAME GUILD MEMBER</h2>
+  <div class="mf"><label>CURRENT NAME</label><div id="rn-cur" style="font-size:18px;color:var(--text-mid);padding:6px 0"></div></div>
+  <div class="mf"><label>NEW NAME</label><input type="text" id="rn-inp"></div>
+  <div class="ma"><button class="btn btn-x" id="b-cr">CANCEL</button><button class="btn btn-p" id="b-rn">RENAME</button></div>
+</div></div>
+
+<div class="lut" id="lut"><h3>⚔ LEVEL UP! ⚔</h3><p id="lut-txt"></p></div>
+
+<script src="/js/client.js"></script>
+</body>
+</html>

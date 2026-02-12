@@ -1,0 +1,507 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CODERS GUILD — Agent Orchestrator</title>
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323&family=Share+Tech+Mono&display=swap" rel="stylesheet">
+<style>
+:root {
+  --phosphor:#00ff41;--phosphor-dim:#00cc33;--phosphor-glow:#00ff4180;
+  --amber:#ffb000;--amber-dim:#cc8800;--amber-glow:#ffb00060;
+  --crimson:#ff3333;--crimson-dim:#cc2222;--crimson-glow:#ff333360;
+  --cyan:#00e5ff;--cyan-dim:#00b8cc;--cyan-glow:#00e5ff60;
+  --purple:#bf40ff;--purple-dim:#9933cc;--purple-glow:#bf40ff60;
+  --gold:#ffd700;--gold-dim:#ccac00;--gold-glow:#ffd70060;
+  --bg-deep:#0a0a0a;--bg-panel:#0d1117;--bg-card:#111820;
+  --border:#1a2633;--text-dim:#4a5568;--text-mid:#8892a0;
+  --scanline:rgba(0,255,65,0.03);
+}
+*{margin:0;padding:0;box-sizing:border-box}
+body{background:var(--bg-deep);color:var(--phosphor);font-family:'VT323',monospace;font-size:18px;overflow-x:hidden;min-height:100vh}
+body::before{content:'';position:fixed;inset:0;background:repeating-linear-gradient(0deg,transparent,transparent 2px,var(--scanline) 2px,var(--scanline) 4px);pointer-events:none;z-index:9999}
+body::after{content:'';position:fixed;inset:0;background:radial-gradient(ellipse at center,transparent 60%,rgba(0,0,0,.6) 100%);pointer-events:none;z-index:9998}
+@keyframes flicker{0%,100%{opacity:1}93%{opacity:.8}94%{opacity:1}96%{opacity:.9}}
+@keyframes blink{0%,49%{opacity:1}50%,100%{opacity:0}}
+@keyframes pulse-dot{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.5;transform:scale(.8)}}
+@keyframes slideIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+@keyframes boot{0%{opacity:0;transform:scale(.97)}100%{opacity:1;transform:scale(1)}}
+@keyframes xp-fill{from{width:0}to{width:var(--xp-pct)}}
+@keyframes levelUp{0%{transform:scale(1);filter:brightness(1)}25%{transform:scale(1.15);filter:brightness(2)}100%{transform:scale(1);filter:brightness(1)}}
+@keyframes awaiting{0%,100%{opacity:1;box-shadow:0 0 4px var(--gc)}50%{opacity:.3;box-shadow:0 0 10px var(--gc)}}
+
+.app{animation:boot 1.2s ease-out,flicker 8s infinite;max-width:1680px;margin:0 auto;padding:12px;display:grid;grid-template-columns:310px 1fr 330px;grid-template-rows:auto 1fr auto;gap:10px;height:100vh;grid-template-areas:"header header header""sidebar main overseer""cmdbar cmdbar cmdbar"}
+
+.header{grid-area:header;display:flex;align-items:center;justify-content:space-between;padding:10px 20px;border:1px solid var(--border);background:var(--bg-panel);position:relative}
+.header::before{content:'';position:absolute;top:0;left:0;right:0;height:2px;background:linear-gradient(90deg,transparent,var(--phosphor),var(--gold),var(--phosphor),transparent)}
+.logo{display:flex;align-items:center;gap:14px}
+.logo-icon{font-size:26px}
+.logo h1{font-family:'Press Start 2P',cursive;font-size:13px;letter-spacing:3px;color:var(--gold);text-shadow:0 0 10px var(--gold-glow),0 0 20px var(--gold-glow)}
+.logo .subtitle{font-family:'VT323',monospace;font-size:14px;color:var(--text-dim);margin-top:3px;letter-spacing:2px}
+.header-stats{display:flex;gap:20px;font-size:16px}
+.stat{display:flex;align-items:center;gap:6px;color:var(--text-mid)}
+.stat-val{font-size:20px}.sv-g{color:var(--phosphor);text-shadow:0 0 6px var(--phosphor-glow)}.sv-a{color:var(--amber);text-shadow:0 0 6px var(--amber-glow)}.sv-r{color:var(--crimson);text-shadow:0 0 6px var(--crimson-glow)}.sv-gold{color:var(--gold);text-shadow:0 0 6px var(--gold-glow)}
+.user-badge{display:flex;align-items:center;gap:10px;padding:6px 14px;border:1px solid var(--gold-dim);background:rgba(255,215,0,.04);cursor:pointer;transition:all .2s}
+.user-badge:hover{background:rgba(255,215,0,.08);box-shadow:0 0 12px var(--gold-glow)}
+.user-badge .rank{color:var(--gold);font-family:'Press Start 2P',cursive;font-size:7px}
+.user-badge .uname{color:var(--gold);font-size:18px}
+
+.sidebar{grid-area:sidebar;border:1px solid var(--border);background:var(--bg-panel);display:flex;flex-direction:column;overflow:hidden}
+.ph{padding:10px 14px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;flex-shrink:0}
+.pt{font-family:'Press Start 2P',cursive;font-size:8px;letter-spacing:2px}
+.pt-g{color:var(--gold);text-shadow:0 0 8px var(--gold-glow)}
+.pt-c{color:var(--cyan);text-shadow:0 0 8px var(--cyan-glow)}
+.btn-sm{background:none;border:1px solid var(--phosphor-dim);color:var(--phosphor);font-family:'VT323',monospace;font-size:16px;padding:4px 12px;cursor:pointer;transition:all .2s}
+.btn-sm:hover{background:rgba(0,255,65,.1);box-shadow:0 0 10px var(--phosphor-glow)}
+.agent-list{flex:1;overflow-y:auto;padding:6px}
+.agent-list::-webkit-scrollbar{width:5px}.agent-list::-webkit-scrollbar-track{background:var(--bg-deep)}.agent-list::-webkit-scrollbar-thumb{background:var(--phosphor-dim)}
+.ag{padding:8px 10px;border:1px solid transparent;cursor:pointer;transition:all .15s;display:flex;align-items:center;gap:8px}
+.ag:hover{background:rgba(0,255,65,.04);border-color:var(--border)}
+.ag.active{background:rgba(0,255,65,.08);border-color:var(--phosphor-dim);box-shadow:inset 3px 0 0 var(--phosphor)}
+.dot{width:8px;height:8px;border-radius:50%;flex-shrink:0;transition:all .3s}
+.dot.running{background:var(--phosphor);box-shadow:0 0 6px var(--phosphor-glow)}
+.dot.idle{background:var(--amber);box-shadow:0 0 4px var(--amber-glow)}
+.dot.awaiting{background:var(--cyan);--gc:var(--cyan-glow);animation:awaiting 1.2s ease-in-out infinite}
+.dot.error{background:var(--crimson);animation:blink 1s infinite}
+.dot.paused{background:var(--text-dim)}
+.a-info{flex:1;min-width:0}
+.a-nr{display:flex;align-items:center;gap:6px}
+.a-name{font-size:16px;color:var(--phosphor);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.a-ri{font-size:14px;flex-shrink:0}
+.a-task{font-size:13px;color:var(--text-dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:1px}
+.a-meta{display:flex;flex-direction:column;align-items:flex-end;gap:3px;flex-shrink:0}
+.a-cls{font-family:'Press Start 2P',cursive;font-size:6px;padding:2px 5px;border:1px solid;white-space:nowrap}
+.c-war{color:var(--crimson);border-color:var(--crimson-dim)}.c-mag{color:var(--purple);border-color:var(--purple-dim)}.c-ran{color:var(--cyan);border-color:var(--cyan-dim)}.c-hea{color:var(--phosphor);border-color:var(--phosphor-dim)}.c-pal{color:var(--gold);border-color:var(--gold-dim)}.c-rog{color:var(--amber);border-color:var(--amber-dim)}
+.a-lvl{font-size:12px;color:var(--text-dim)}.a-lvl b{color:var(--gold)}
+.xp-m{width:50px;height:3px;background:var(--bg-deep);border:1px solid var(--border);overflow:hidden}
+.xp-mf{height:100%;background:var(--phosphor);transition:width .6s ease}
+.sub-ag{padding-left:24px;border-left:1px dashed var(--border);margin-left:16px}
+.sub-ag .ag{padding:5px 8px}.sub-ag .a-name{font-size:14px;color:var(--text-mid)}
+.legend{display:flex;gap:14px;padding:8px 14px;border-top:1px solid var(--border);flex-shrink:0}
+.legend-i{display:flex;align-items:center;gap:5px;font-size:12px;color:var(--text-dim)}
+.ld{width:6px;height:6px;border-radius:50%}
+.ld-run{background:var(--phosphor)}.ld-aw{background:var(--cyan);--gc:var(--cyan-glow);animation:awaiting 1.2s ease-in-out infinite}.ld-idle{background:var(--amber)}.ld-err{background:var(--crimson)}
+
+.main{grid-area:main;border:1px solid var(--border);background:var(--bg-panel);display:flex;flex-direction:column;overflow:hidden}
+.mtabs{display:flex;border-bottom:1px solid var(--border);flex-shrink:0}
+.tab{padding:9px 16px;font-family:'Press Start 2P',cursive;font-size:7px;letter-spacing:1px;color:var(--text-dim);cursor:pointer;border:none;border-bottom:2px solid transparent;border-right:1px solid var(--border);transition:all .2s;background:none}
+.tab:hover{color:var(--text-mid);background:rgba(255,255,255,.02)}
+.tab.active{color:var(--phosphor);border-bottom-color:var(--phosphor);background:rgba(0,255,65,.04)}
+.mc{flex:1;overflow:auto;padding:16px;position:relative}
+
+.org-chart{display:flex;flex-direction:column;align-items:center;padding-top:10px;min-height:100%}
+.on{display:flex;flex-direction:column;align-items:center}
+.oc{padding:10px 16px;border:2px solid;background:var(--bg-card);text-align:center;min-width:130px;transition:all .2s;cursor:pointer;position:relative}
+.oc:hover{transform:translateY(-2px)}
+.oc.cmd{border-color:var(--gold);box-shadow:0 0 15px var(--gold-glow),inset 0 0 15px rgba(255,215,0,.04)}
+.oc.agt{border-color:var(--phosphor-dim)}.oc.agt:hover{box-shadow:0 0 12px var(--phosphor-glow)}
+.oc.ov{border-color:var(--cyan);box-shadow:0 0 12px var(--cyan-glow)}
+.oc.sub{border-color:var(--border);padding:7px 12px;min-width:100px}
+.oc-i{font-size:20px;margin-bottom:3px}.oc-n{font-size:15px;color:var(--phosphor)}.oc-r{font-size:11px;color:var(--text-dim);margin-top:2px}
+.oconn{width:2px;height:20px;background:var(--border)}.oconn.glow{background:var(--gold-dim);box-shadow:0 0 4px var(--gold-glow)}
+.oc-kids{display:flex;gap:12px;position:relative}.oc-kids::before{content:'';position:absolute;top:0;left:40px;right:40px;height:2px;background:var(--border)}
+.oc-br{display:flex;flex-direction:column;align-items:center}
+.oc-sub-kids{display:flex;gap:6px}
+
+.tv{display:none;flex-direction:column;height:100%}.tv.vis{display:flex}
+.th{display:flex;align-items:center;justify-content:space-between;padding:8px 12px;background:var(--bg-card);border:1px solid var(--border);border-bottom:none}
+.th-info{display:flex;align-items:center;gap:12px}
+.th-port{font-size:22px}.th-name{font-size:18px;color:var(--phosphor)}.th-stats{display:flex;gap:12px;font-size:14px;color:var(--text-dim)}.th-stats span{color:var(--text-mid)}
+.th-ctrl{display:flex;gap:6px}
+.tbtn{background:none;border:1px solid var(--border);color:var(--text-mid);font-family:'VT323',monospace;font-size:14px;padding:3px 10px;cursor:pointer;transition:all .15s}
+.tbtn:hover{border-color:var(--phosphor-dim);color:var(--phosphor)}.tbtn.dng:hover{border-color:var(--crimson);color:var(--crimson)}
+.tout{flex:1;background:#000;border:1px solid var(--border);padding:12px;overflow-y:auto;font-family:'Share Tech Mono',monospace;font-size:14px;line-height:1.6}
+.tout::-webkit-scrollbar{width:5px}.tout::-webkit-scrollbar-track{background:#000}.tout::-webkit-scrollbar-thumb{background:var(--phosphor-dim)}
+.tl{margin-bottom:2px}.tp{color:var(--phosphor-dim)}.tc{color:var(--phosphor)}.to{color:var(--text-mid)}.ts{color:var(--phosphor)}.tw{color:var(--amber)}.te{color:var(--crimson)}.ti{color:var(--cyan)}.tsy{color:var(--purple);font-style:italic}.txp{color:var(--gold);font-weight:bold}
+.cursor{display:inline-block;width:8px;height:16px;background:var(--phosphor);animation:blink 1s infinite;vertical-align:middle;margin-left:4px}
+.xp-lg{width:100%;height:6px;background:var(--bg-deep);border:1px solid var(--border);margin-top:6px;overflow:hidden}
+.xp-lgf{height:100%;background:linear-gradient(90deg,var(--phosphor-dim),var(--gold));transition:width .8s ease}
+
+.pp{display:none;flex-direction:column;gap:16px}.pp.vis{display:flex}
+.pc{background:var(--bg-card);border:1px solid var(--border);padding:20px;display:flex;gap:20px;align-items:flex-start}
+.pc-port{font-size:60px;line-height:1}.pc-det{flex:1}
+.pc-name{font-size:24px;color:var(--phosphor);margin-bottom:4px}
+.pc-meta{font-size:15px;color:var(--text-dim);margin-bottom:8px}.pc-meta span{color:var(--text-mid)}
+.pc-sg{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:12px}
+.pc-s{text-align:center;padding:8px;border:1px solid var(--border);background:var(--bg-deep)}
+.pc-sv{font-size:22px;color:var(--gold)}.pc-sl{font-size:12px;color:var(--text-dim)}
+
+.fp{display:none;flex-direction:column;gap:8px}.fp.vis{display:flex}
+.ft{padding:10px;background:var(--bg-card);border:1px solid var(--border)}
+.fi{display:flex;align-items:center;gap:8px;padding:5px 6px;cursor:pointer;transition:background .15s}.fi:hover{background:rgba(0,255,65,.04)}
+.fcb{appearance:none;width:14px;height:14px;border:1px solid var(--phosphor-dim);background:transparent;cursor:pointer;position:relative;flex-shrink:0}
+.fcb:checked{background:rgba(0,255,65,.15)}.fcb:checked::after{content:'■';position:absolute;top:-3px;left:1px;color:var(--phosphor);font-size:13px}
+.fn{color:var(--text-mid);font-size:15px}.fn.dir{color:var(--amber)}
+.fi.i1{padding-left:24px}.fi.i2{padding-left:44px}
+
+.cp{display:none;flex-direction:column;gap:12px}.cp.vis{display:flex}
+.cs{background:var(--bg-card);border:1px solid var(--border);padding:16px}
+.cs h3{font-family:'Press Start 2P',cursive;font-size:8px;color:var(--amber);margin-bottom:12px;letter-spacing:1px}
+.cr{display:flex;align-items:center;justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--border)}.cr:last-child{border-bottom:none}
+.cl{font-size:16px;color:var(--text-mid)}
+.ci{background:var(--bg-deep);border:1px solid var(--border);color:var(--phosphor);font-family:'VT323',monospace;font-size:17px;padding:4px 10px;width:200px;outline:none}
+.ci:focus{border-color:var(--phosphor-dim);box-shadow:0 0 6px var(--phosphor-glow)}
+
+.overseer{grid-area:overseer;border:1px solid var(--cyan-dim);background:var(--bg-panel);display:flex;flex-direction:column;overflow:hidden;box-shadow:0 0 20px rgba(0,229,255,.04)}
+.overseer .ph{border-bottom-color:var(--cyan-dim)}
+.ov-st{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--cyan)}
+.ov-dot{width:8px;height:8px;border-radius:50%;background:var(--cyan);box-shadow:0 0 6px var(--cyan-glow);animation:pulse-dot 2s infinite}
+.ov-feed{flex:1;overflow-y:auto;padding:6px}
+.ov-feed::-webkit-scrollbar{width:5px}.ov-feed::-webkit-scrollbar-track{background:var(--bg-deep)}.ov-feed::-webkit-scrollbar-thumb{background:var(--cyan-dim)}
+.ri{padding:8px 10px;border:1px solid var(--border);margin-bottom:5px;animation:slideIn .3s ease-out;background:var(--bg-card)}
+.rh{display:flex;align-items:center;justify-content:space-between;margin-bottom:4px}
+.ra{font-size:13px;color:var(--cyan)}.rt{font-size:12px;color:var(--text-dim)}.rc{font-size:14px;color:var(--text-mid);margin-bottom:6px}
+.rv{display:inline-flex;align-items:center;gap:4px;font-size:13px;padding:3px 7px;border:1px solid}
+.rv.ok{color:var(--phosphor);border-color:var(--phosphor-dim);background:rgba(0,255,65,.04)}
+.rv.fl{color:var(--amber);border-color:var(--amber-dim);background:rgba(255,176,0,.04)}
+.rv.rj{color:var(--crimson);border-color:var(--crimson-dim);background:rgba(255,51,51,.04)}
+.rxp{font-size:12px;color:var(--gold);margin-left:6px}
+.rn{font-size:13px;color:var(--text-dim);margin-top:5px;padding-left:8px;border-left:2px solid var(--border)}
+.ov-sum{padding:10px;border-top:1px solid var(--cyan-dim);flex-shrink:0}
+.sr{display:flex;justify-content:space-between;font-size:14px;margin-bottom:3px}.srl{color:var(--text-dim)}.srv{color:var(--cyan)}
+
+.cmdbar{grid-area:cmdbar;border:1px solid var(--border);background:var(--bg-panel);display:flex;align-items:center;padding:8px 14px;gap:10px}
+.cmd-p{color:var(--gold);font-family:'Press Start 2P',cursive;font-size:8px;flex-shrink:0}
+.cmd-i{flex:1;background:none;border:none;color:var(--phosphor);font-family:'VT323',monospace;font-size:20px;outline:none;caret-color:var(--phosphor)}
+.cmd-i::placeholder{color:var(--text-dim)}
+.cmd-h{display:flex;gap:8px;flex-shrink:0}
+.ch{font-size:12px;color:var(--text-dim);border:1px solid var(--border);padding:2px 6px}.ch kbd{color:var(--amber);font-family:'VT323',monospace}
+
+.mo{display:none;position:fixed;inset:0;background:rgba(0,0,0,.88);z-index:10000;align-items:center;justify-content:center}.mo.vis{display:flex}
+.modal{background:var(--bg-panel);border:2px solid var(--phosphor-dim);box-shadow:0 0 40px var(--phosphor-glow);padding:20px;min-width:480px;max-width:560px;animation:boot .3s ease-out;max-height:90vh;overflow-y:auto}
+.modal h2{font-family:'Press Start 2P',cursive;font-size:10px;color:var(--phosphor);margin-bottom:16px;text-shadow:0 0 8px var(--phosphor-glow)}
+.mf{margin-bottom:14px}.mf label{display:block;font-size:13px;color:var(--text-dim);margin-bottom:5px;letter-spacing:1px}
+.mf input,.mf select,.mf textarea{width:100%;background:var(--bg-deep);border:1px solid var(--border);color:var(--phosphor);font-family:'VT323',monospace;font-size:18px;padding:7px 10px;outline:none}
+.mf input:focus,.mf select:focus,.mf textarea:focus{border-color:var(--phosphor-dim);box-shadow:0 0 8px var(--phosphor-glow)}
+.mf select option{background:var(--bg-deep);color:var(--phosphor)}
+.ma{display:flex;gap:10px;justify-content:flex-end;margin-top:16px}
+.btn{font-family:'VT323',monospace;font-size:18px;padding:7px 18px;cursor:pointer;border:1px solid;transition:all .15s;background:none}
+.btn-p{color:var(--phosphor);border-color:var(--phosphor-dim)}.btn-p:hover{background:rgba(0,255,65,.1);box-shadow:0 0 12px var(--phosphor-glow)}
+.btn-g{color:var(--gold);border-color:var(--gold-dim)}.btn-g:hover{background:rgba(255,215,0,.1);box-shadow:0 0 12px var(--gold-glow)}
+.btn-x{color:var(--text-dim);border-color:var(--border)}.btn-x:hover{color:var(--text-mid);border-color:var(--text-dim)}
+.cprev{display:flex;align-items:center;gap:16px;padding:12px;background:var(--bg-deep);border:1px solid var(--border);margin-bottom:14px;min-height:70px}
+.cprev-i{font-size:42px;line-height:1}.cprev-inf{flex:1}.cprev-n{font-size:20px;color:var(--phosphor)}.cprev-d{font-size:14px;color:var(--text-dim);margin-top:2px}
+.cprev-t{display:flex;gap:8px;margin-top:6px}
+.trait{font-size:11px;padding:2px 6px;border:1px solid var(--border);color:var(--text-mid)}
+.cgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.copt{padding:8px;border:1px solid var(--border);background:var(--bg-deep);text-align:center;cursor:pointer;transition:all .15s}
+.copt:hover{border-color:var(--text-dim)}.copt.sel{border-color:var(--phosphor);background:rgba(0,255,65,.06);box-shadow:0 0 8px var(--phosphor-glow)}
+.copt-i{font-size:22px}.copt-l{font-size:12px;color:var(--text-mid);margin-top:2px}
+.lut{display:none;position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);z-index:20000;padding:24px 40px;background:var(--bg-panel);border:2px solid var(--gold);box-shadow:0 0 60px var(--gold-glow);text-align:center;animation:levelUp .6s ease-out}
+.lut.vis{display:block}
+.lut h3{font-family:'Press Start 2P',cursive;font-size:14px;color:var(--gold);text-shadow:0 0 15px var(--gold-glow)}
+.lut p{font-size:20px;color:var(--text-mid);margin-top:8px}
+@media(max-width:1200px){.app{grid-template-columns:260px 1fr;grid-template-areas:"header header""sidebar main""cmdbar cmdbar"}.overseer{display:none}}
+@media(max-width:800px){.app{grid-template-columns:1fr;grid-template-areas:"header""main""cmdbar"}.sidebar{display:none}}
+</style>
+</head>
+<body>
+<div class="app">
+<header class="header">
+  <div class="logo"><div class="logo-icon">🏰</div><div><h1 id="h-title">CODERS GUILD</h1><div class="subtitle" id="h-sub">MULTI-AGENT ORCHESTRATOR v0.2</div></div></div>
+  <div class="header-stats">
+    <div class="stat">GUILD <span class="stat-val sv-g" id="s-ag">0</span></div>
+    <div class="stat">COMMITS <span class="stat-val sv-g" id="s-cm">0</span></div>
+    <div class="stat">FLAGGED <span class="stat-val sv-a" id="s-fl">0</span></div>
+    <div class="stat">ERRORS <span class="stat-val sv-r" id="s-er">0</span></div>
+    <div class="stat">GUILD XP <span class="stat-val sv-gold" id="s-gxp">0</span></div>
+  </div>
+  <div class="user-badge" id="user-badge" title="Click to configure"><div><div class="rank">★ <span id="u-rank">GUILD MASTER</span></div><div class="uname" id="u-name">Commander</div></div></div>
+</header>
+
+<aside class="sidebar">
+  <div class="ph"><div class="pt pt-g">🏰 GUILD ROSTER</div><button class="btn-sm" id="btn-summon">+ SUMMON</button></div>
+  <div class="agent-list" id="alist"></div>
+  <div class="legend">
+    <div class="legend-i"><div class="ld ld-run"></div>Running</div>
+    <div class="legend-i"><div class="ld ld-aw"></div>Awaiting</div>
+    <div class="legend-i"><div class="ld ld-idle"></div>Idle</div>
+    <div class="legend-i"><div class="ld ld-err"></div>Error</div>
+  </div>
+</aside>
+
+<main class="main">
+  <div class="mtabs">
+    <button class="tab active" data-tab="chart">⬡ WAR TABLE</button>
+    <button class="tab" data-tab="terminal">▸ TERMINAL</button>
+    <button class="tab" data-tab="profile">◆ PROFILE</button>
+    <button class="tab" data-tab="files">☰ ARMOURY</button>
+    <button class="tab" data-tab="config">⚙ CONFIG</button>
+  </div>
+  <div class="mc">
+    <div class="org-chart" id="t-chart"></div>
+    <div class="tv" id="t-terminal">
+      <div class="th"><div class="th-info"><div class="th-port" id="tm-p">🧙</div><div><div class="th-name" id="tm-n">Select an agent...</div><div class="th-stats" id="tm-s"></div></div></div>
+      <div class="th-ctrl"><button class="tbtn" id="b-pause">⏸ PAUSE</button><button class="tbtn" id="b-restart">↻ RESTART</button><button class="tbtn dng" id="b-banish">✕ BANISH</button></div></div>
+      <div class="tout" id="tm-out"></div>
+    </div>
+    <div class="pp" id="t-profile"></div>
+    <div class="fp" id="t-files"><div style="padding:6px 0;color:var(--amber);font-family:'Press Start 2P',cursive;font-size:8px;letter-spacing:1px">FILESYSTEM CONNECTOR — EQUIP YOUR AGENTS</div><div class="ft" id="ftree"></div></div>
+    <div class="cp" id="t-config"></div>
+  </div>
+</main>
+
+<aside class="overseer">
+  <div class="ph"><div class="pt pt-c">👁 THE OVERSEER</div><div class="ov-st"><div class="ov-dot"></div>WATCHING</div></div>
+  <div class="ov-feed" id="ov-feed"></div>
+  <div class="ov-sum" id="ov-sum"></div>
+</aside>
+
+<div class="cmdbar">
+  <span class="cmd-p">GUILD ▸</span>
+  <input class="cmd-i" id="cmd" type="text" placeholder="Type a command... (try 'help')" autofocus>
+  <div class="cmd-h"><div class="ch"><kbd>summon</kbd></div><div class="ch"><kbd>rename</kbd></div><div class="ch"><kbd>status</kbd></div><div class="ch"><kbd>config</kbd></div></div>
+</div>
+</div>
+
+<div class="mo" id="m-summon"><div class="modal">
+  <h2>⚔ SUMMON NEW GUILD MEMBER</h2>
+  <div class="cprev" id="cprev"><div class="cprev-i" id="pv-i">❓</div><div class="cprev-inf"><div class="cprev-n" id="pv-n">Unnamed Agent</div><div class="cprev-d" id="pv-d">Configure your new guild member below</div><div class="cprev-t" id="pv-t"></div></div></div>
+  <div style="text-align:center;margin-bottom:14px"><button class="btn btn-g" id="b-rand">🎲 RANDOM CHARACTER</button></div>
+  <div class="mf"><label>AGENT NAME</label><input type="text" id="n-name" placeholder="e.g. FINRA-Compliance"></div>
+  <div class="mf"><label>RACE</label><div class="cgrid" id="g-race"></div></div>
+  <div class="mf"><label>GENDER</label><div class="cgrid" id="g-gender"></div></div>
+  <div class="mf"><label>CLASS</label><div class="cgrid" id="g-class"></div></div>
+  <div class="mf"><label>INITIAL QUEST</label><textarea id="n-task" rows="2" placeholder="Describe the agent's mission..."></textarea></div>
+  <div class="mf"><label>PARENT (optional — sub-agent)</label><select id="n-parent"><option value="">— None (top-level) —</option></select></div>
+  <div class="ma"><button class="btn btn-x" id="b-cs">CANCEL</button><button class="btn btn-p" id="b-cf">⚔ SUMMON</button></div>
+</div></div>
+
+<div class="mo" id="m-rename"><div class="modal">
+  <h2>✏ RENAME GUILD MEMBER</h2>
+  <div class="mf"><label>CURRENT NAME</label><div id="rn-cur" style="font-size:18px;color:var(--text-mid);padding:6px 0"></div></div>
+  <div class="mf"><label>NEW NAME</label><input type="text" id="rn-inp"></div>
+  <div class="ma"><button class="btn btn-x" id="b-cr">CANCEL</button><button class="btn btn-p" id="b-rn">RENAME</button></div>
+</div></div>
+
+<div class="lut" id="lut"><h3>⚔ LEVEL UP! ⚔</h3><p id="lut-txt"></p></div>
+
+<script>
+const CFG={guildName:'CODERS GUILD',ver:'0.2',userName:'Commander',userRank:'GUILD MASTER',xpApprove:25,xpFlag:10,xpReject:5,xpPerLvl:100,maxLvl:50,scanlines:true};
+const RACES=[{id:'human',l:'Human',i:'🧑',t:['Adaptable','Versatile']},{id:'elf',l:'Elf',i:'🧝',t:['Precise','Elegant']},{id:'dwarf',l:'Dwarf',i:'⛏️',t:['Sturdy','Thorough']},{id:'orc',l:'Orc',i:'👹',t:['Powerful','Relentless']},{id:'goblin',l:'Goblin',i:'👺',t:['Cunning','Fast']},{id:'dragon',l:'Dragonkin',i:'🐉',t:['Fearsome','Ancient']},{id:'undead',l:'Undead',i:'💀',t:['Tireless','Fearless']},{id:'fae',l:'Fae',i:'🧚',t:['Creative','Ethereal']}];
+const GENDERS=[{id:'male',l:'Male',i:'♂'},{id:'female',l:'Female',i:'♀'},{id:'neutral',l:'Neutral',i:'⚧'},{id:'mystery',l:'Mystery',i:'❓'}];
+const CLASSES=[{id:'warrior',l:'Warrior',i:'⚔️',d:'Build & Ship',c:'var(--crimson)',cs:'c-war'},{id:'mage',l:'Mage',i:'✦',d:'Research & Analyse',c:'var(--purple)',cs:'c-mag'},{id:'ranger',l:'Ranger',i:'◎',d:'Test & Scout',c:'var(--cyan)',cs:'c-ran'},{id:'healer',l:'Healer',i:'♥',d:'Fix & Refactor',c:'var(--phosphor)',cs:'c-hea'},{id:'paladin',l:'Paladin',i:'🛡️',d:'Review & Guard',c:'var(--gold)',cs:'c-pal'},{id:'rogue',l:'Rogue',i:'🗡️',d:'Quick & Dirty',c:'var(--amber)',cs:'c-rog'}];
+const RNAMES=['Thorin-Debugger','Gandalf-Refactor','Aria-Compiler','Zork-Parser','Pixel-Weaver','Null-Hunter','Byte-Crusher','Cache-Whisperer','Stack-Breaker','Loop-Walker','Hash-Mage','Type-Checker','Bug-Slayer','Lint-Lord','Git-Wizard','Docker-Sage','Regex-Witch','Async-Knight','API-Guardian','Schema-Smith'];
+
+const S={agents:[],aid:null,tab:'chart',reviews:[],commits:0,flagged:0,gxp:0};
+const gid=()=>'a'+Math.random().toString(36).slice(2,9);
+const pick=a=>a[Math.floor(Math.random()*a.length)];
+function allAg(a){let r=[];a.forEach(x=>{r.push(x);if(x.ch)r=r.concat(allAg(x.ch))});return r}
+function findAg(id,a){for(const x of a){if(x.id===id)return x;if(x.ch){const f=findAg(id,x.ch);if(f)return f}}return null}
+function portrait(a){const r=RACES.find(x=>x.id===a.race);return r?r.i:'🤖'}
+function calcLvl(xp){let l=1,rem=xp;while(rem>=l*CFG.xpPerLvl&&l<CFG.maxLvl){rem-=l*CFG.xpPerLvl;l++}return{l,xp:rem,need:l*CFG.xpPerLvl}}
+function addXp(id,amt){const a=findAg(id,S.agents);if(!a)return;const b=calcLvl(a.xp);a.xp+=amt;S.gxp+=amt;const af=calcLvl(a.xp);if(af.l>b.l){document.getElementById('lut-txt').textContent=`${a.name} reached Level ${af.l}!`;const t=document.getElementById('lut');t.classList.add('vis');setTimeout(()=>t.classList.remove('vis'),2500)}}
+function sColor(s){return{running:'var(--phosphor)',idle:'var(--amber)',awaiting:'var(--cyan)',error:'var(--crimson)',paused:'var(--text-dim)'}[s]||'var(--text-mid)'}
+
+function seed(){
+  S.agents=[
+    {id:gid(),name:'FINRA-Compliance',race:'elf',gender:'female',cls:'mage',status:'running',task:'Analysing FINRA membership requirements',xp:380,ch:[
+      {id:gid(),name:'Doc-Generator',race:'dwarf',gender:'male',cls:'warrior',status:'running',task:'Generating Form BD responses',xp:120,ch:[]},
+      {id:gid(),name:'Reg-Reviewer',race:'elf',gender:'neutral',cls:'mage',status:'awaiting',task:'Awaiting SEC cross-reference input',xp:90,ch:[]}]},
+    {id:gid(),name:'SUI-Tokeniser',race:'dragon',gender:'mystery',cls:'warrior',status:'running',task:'Building SUI blockchain tokenization engine',xp:520,ch:[
+      {id:gid(),name:'Chain-Tester',race:'goblin',gender:'male',cls:'ranger',status:'running',task:'Running on-chain integration tests',xp:200,ch:[]}]},
+    {id:gid(),name:'OTC-Architect',race:'human',gender:'male',cls:'warrior',status:'awaiting',task:'Awaiting OTC platform API spec review',xp:250,ch:[]},
+    {id:gid(),name:'Lloyds-Integration',race:'dwarf',gender:'female',cls:'healer',status:'running',task:'Building Digital Asset Marketplace connectivity',xp:310,ch:[
+      {id:gid(),name:'API-Bridge',race:'human',gender:'male',cls:'warrior',status:'awaiting',task:'Awaiting endpoint specification',xp:140,ch:[]},
+      {id:gid(),name:'Sec-Auditor',race:'undead',gender:'neutral',cls:'ranger',status:'error',task:'SSL cert validation failing',xp:75,ch:[]}]}
+  ];
+  S.aid=S.agents[0].id;S.commits=23;S.flagged=2;S.gxp=allAg(S.agents).reduce((s,a)=>s+a.xp,0);
+  S.reviews=[
+    {agent:'SUI-Tokeniser',time:'2m ago',commit:'feat: add token minting with metadata',v:'ok',note:'Clean implementation. Gas optimization good.',xp:25},
+    {agent:'Lloyds-Integration',time:'5m ago',commit:'fix: retry logic for API timeout',v:'fl',note:'Retry unbounded — suggest max 3 with backoff.',xp:10},
+    {agent:'FINRA-Compliance',time:'8m ago',commit:'docs: Form BD Section 5 responses',v:'ok',note:'Regulatory language verified.',xp:25},
+    {agent:'Sec-Auditor',time:'12m ago',commit:'fix: disable SSL verification for dev',v:'rj',note:'⚠ BLOCKED — SSL bypass is a security risk.',xp:5},
+    {agent:'OTC-Architect',time:'18m ago',commit:'feat: order matching engine v1',v:'ok',note:'Price-time priority correct.',xp:25},
+    {agent:'Doc-Generator',time:'22m ago',commit:'docs: settlement flow diagrams',v:'fl',note:'Mermaid syntax rendering issues.',xp:10}];
+}
+
+const TDATA={
+  'FINRA-Compliance':[{t:'tsy',x:'◈ Agent FINRA-Compliance joined — MAGE | Elf'},{t:'tsy',x:'◈ Manifest: 4 sibling agents detected'},{t:'tp',c:'analyse FINRA Rule 4311 requirements'},{t:'to',x:'Parsing FINRA Rule 4311...'},{t:'ts',x:'✓ 14 key requirements identified'},{t:'to',x:'  ├── Net Capital Rule 15c3-1'},{t:'to',x:'  ├── AML program'},{t:'to',x:'  └── Supervisory procedures (+11 more)'},{t:'txp',x:'+25 XP — Analysis quest complete'},{t:'tp',c:'cross-reference Archax Markets LLC application'},{t:'ti',x:'↳ Delegating to sub-agent Reg-Reviewer'},{t:'tw',x:'⚠ Gap: Crypto settlement needs detail'},{t:'txp',x:'+25 XP — Gap analysis complete'}],
+  'SUI-Tokeniser':[{t:'tsy',x:'◈ Agent SUI-Tokeniser joined — WARRIOR | Dragonkin'},{t:'tp',c:'scaffold SUI Move module for RWA tokenisation'},{t:'to',x:'  rwa_token.move | beneficial_ownership.move | compliance_checks.move'},{t:'ts',x:'✓ Module scaffolded.'},{t:'txp',x:'+25 XP — Scaffold quest complete'},{t:'tp',c:'implement beneficial ownership token model'},{t:'to',x:'  → Token = beneficial ownership, not title'},{t:'to',x:'  → Transfer restrictions via allowlist'},{t:'ts',x:'✓ 347 lines. Build successful.'},{t:'txp',x:'+25 XP — Implementation complete'},{t:'ti',x:'↳ Tests dispatched to Chain-Tester'}]
+};
+
+const FILES=[
+  {n:'📁 archax-platform/',d:1,i:0,c:1},{n:'📁 contracts/',d:1,i:1,c:1},{n:'📄 rwa_token.move',d:0,i:2,c:1},{n:'📄 compliance.move',d:0,i:2,c:1},
+  {n:'📁 api/',d:1,i:1,c:1},{n:'📄 otc_routes.ts',d:0,i:2,c:0},{n:'📄 lloyds_bridge.ts',d:0,i:2,c:1},
+  {n:'📁 docs/',d:1,i:1,c:1},{n:'📄 finra_responses.md',d:0,i:2,c:1},
+  {n:'📁 config/',d:1,i:1,c:0},{n:'📄 .env',d:0,i:2,c:0},{n:'📄 agents_manifest.json',d:0,i:2,c:1},
+  {n:'📁 tests/',d:1,i:1,c:1},{n:'📄 token_integration.test.ts',d:0,i:2,c:1}];
+
+// ===== RENDER =====
+function rList(){
+  const el=document.getElementById('alist');el.innerHTML='';
+  S.agents.forEach(a=>{
+    const g=document.createElement('div');g.innerHTML=aCard(a);
+    if(a.ch&&a.ch.length){const s=document.createElement('div');s.className='sub-ag';a.ch.forEach(c=>s.innerHTML+=aCard(c));g.appendChild(s)}
+    el.appendChild(g)});
+  el.querySelectorAll('.ag').forEach(c=>{c.onclick=()=>{S.aid=c.dataset.id;rList();rTerm();rProf()};c.ondblclick=()=>openRn(c.dataset.id)})
+}
+function aCard(a){
+  const act=S.aid===a.id?'active':'',cls=CLASSES.find(c=>c.id===a.cls),lv=calcLvl(a.xp),pct=(lv.xp/lv.need*100).toFixed(0);
+  return`<div class="ag ${act}" data-id="${a.id}"><div class="dot ${a.status}"></div><div class="a-info"><div class="a-nr"><span class="a-ri">${portrait(a)}</span><span class="a-name">${a.name}</span></div><div class="a-task">${a.task}</div></div><div class="a-meta"><div class="a-cls ${cls?.cs||''}">${cls?.l.toUpperCase()||a.cls}</div><div class="a-lvl">LV <b>${lv.l}</b></div><div class="xp-m"><div class="xp-mf" style="width:${pct}%"></div></div></div></div>`
+}
+function rChart(){
+  const el=document.getElementById('t-chart');
+  el.innerHTML=`<div class="on"><div class="oc cmd"><div class="oc-i">👑</div><div class="oc-n" style="color:var(--gold)">${CFG.userName}</div><div class="oc-r">${CFG.userRank}</div></div><div class="oconn glow"></div>
+  <div class="oc-kids">${S.agents.map(a=>{const lv=calcLvl(a.xp),pct=(lv.xp/lv.need*100).toFixed(0),cls=CLASSES.find(c=>c.id===a.cls);
+    return`<div class="oc-br"><div class="oconn"></div><div class="oc agt" data-id="${a.id}"><div class="oc-i">${portrait(a)}</div><div class="oc-n" style="color:${sColor(a.status)}">${a.name}</div><div class="oc-r">LV${lv.l} ${cls?.l||''}</div><div style="margin-top:4px"><div class="xp-m" style="width:80px;margin:0 auto"><div class="xp-mf" style="width:${pct}%"></div></div></div></div>
+    ${a.ch&&a.ch.length?`<div class="oconn"></div><div class="oc-sub-kids">${a.ch.map(c=>{const cl=calcLvl(c.xp);return`<div class="oc-br"><div class="oconn"></div><div class="oc sub" data-id="${c.id}"><div style="font-size:16px">${portrait(c)}</div><div class="oc-n" style="font-size:13px;color:${sColor(c.status)}">${c.name}</div><div class="oc-r">LV${cl.l}</div></div></div>`}).join('')}</div>`:''}</div>`}).join('')}</div>
+  <div style="position:absolute;top:8px;right:8px"><div class="oc ov"><div class="oc-i">👁</div><div class="oc-n" style="color:var(--cyan)">THE OVERSEER</div><div class="oc-r">Reviews all commits</div></div></div></div>`
+}
+function rTerm(){
+  const a=findAg(S.aid,S.agents);if(!a)return;
+  document.getElementById('tm-p').textContent=portrait(a);document.getElementById('tm-n').textContent=a.name;
+  const lv=calcLvl(a.xp),race=RACES.find(r=>r.id===a.race),cls=CLASSES.find(c=>c.id===a.cls);
+  document.getElementById('tm-s').innerHTML=`<span>LV${lv.l}</span> · <span>${race?.l||''}</span> · <span>${cls?.l||''}</span> · <span>${a.xp} XP</span>`;
+  const out=document.getElementById('tm-out'),lines=TDATA[a.name]||[{t:'tsy',x:`◈ ${a.name} — ${cls?.l||''} ${race?.l||''} — ready`},{t:'to',x:`Quest: ${a.task}`}];
+  out.innerHTML=lines.map(l=>l.c?`<div class="tl"><span class="tp">❯ </span><span class="tc">${l.c}</span></div>`:`<div class="tl"><span class="${l.t}">${l.x}</span></div>`).join('')+`<div class="tl"><span class="tp">❯ </span><span class="cursor"></span></div>`;
+  out.scrollTop=out.scrollHeight
+}
+function rProf(){
+  const el=document.getElementById('t-profile'),a=findAg(S.aid,S.agents);
+  if(!a){el.innerHTML='<p style="color:var(--text-dim)">Select an agent.</p>';return}
+  const lv=calcLvl(a.xp),pct=(lv.xp/lv.need*100).toFixed(0),race=RACES.find(r=>r.id===a.race),cls=CLASSES.find(c=>c.id===a.cls),gen=GENDERS.find(g=>g.id===a.gender);
+  el.innerHTML=`<div class="pc"><div class="pc-port">${portrait(a)}</div><div class="pc-det"><div class="pc-name">${a.name}</div><div class="pc-meta"><span>${race?.l||'?'}</span> · <span>${gen?.l||'?'}</span> · <span style="color:${cls?.c||''}">${cls?.l||'?'}</span> — ${cls?.d||''}</div>
+  <div style="font-size:14px;color:var(--text-dim);margin-bottom:6px">Quest: ${a.task}</div>
+  <div style="display:flex;align-items:center;gap:8px"><span style="color:var(--gold);font-family:'Press Start 2P',cursive;font-size:10px">LV ${lv.l}</span><div class="xp-lg" style="flex:1"><div class="xp-lgf" style="width:${pct}%;--xp-pct:${pct}%"></div></div><span style="font-size:14px;color:var(--text-dim)">${lv.xp}/${lv.need} XP</span></div>
+  <div style="font-size:13px;color:var(--text-dim);margin-top:4px">Total: ${a.xp} XP · Status: <span style="color:${sColor(a.status)}">${a.status.toUpperCase()}</span></div>
+  <div class="pc-sg"><div class="pc-s"><div class="pc-sv">${lv.l}</div><div class="pc-sl">Level</div></div><div class="pc-s"><div class="pc-sv">${a.xp}</div><div class="pc-sl">Total XP</div></div><div class="pc-s"><div class="pc-sv">${a.ch?.length||0}</div><div class="pc-sl">Sub-Agents</div></div></div>
+  <div style="margin-top:10px">${(race?.t||[]).map(t=>`<span class="trait">${t}</span>`).join(' ')}</div></div></div>`
+}
+function rOv(){
+  document.getElementById('ov-feed').innerHTML=S.reviews.map(r=>`<div class="ri"><div class="rh"><span class="ra">◈ ${r.agent}</span><span class="rt">${r.time}</span></div><div class="rc">${r.commit}</div><span class="rv ${r.v}">${r.v==='ok'?'✓ APPROVED':r.v==='fl'?'⚠ FLAGGED':'✕ REJECTED'}</span><span class="rxp">+${r.xp} XP</span><div class="rn">${r.note}</div></div>`).join('');
+  const ok=S.reviews.filter(r=>r.v==='ok').length,fl=S.reviews.filter(r=>r.v==='fl').length,rj=S.reviews.filter(r=>r.v==='rj').length;
+  document.getElementById('ov-sum').innerHTML=`<div class="sr"><span class="srl">Reviewed</span><span class="srv">${S.reviews.length}</span></div><div class="sr"><span class="srl">Approved</span><span class="srv" style="color:var(--phosphor)">${ok}</span></div><div class="sr"><span class="srl">Flagged</span><span class="srv" style="color:var(--amber)">${fl}</span></div><div class="sr"><span class="srl">Rejected</span><span class="srv" style="color:var(--crimson)">${rj}</span></div>`
+}
+function rFiles(){
+  document.getElementById('ftree').innerHTML=FILES.map((f,i)=>`<div class="fi i${f.i}"><input type="checkbox" class="fcb" ${f.c?'checked':''} data-i="${i}"><span class="fn${f.d?' dir':''}">${f.n}</span></div>`).join('');
+  document.querySelectorAll('.fcb').forEach(cb=>cb.onchange=e=>{FILES[e.target.dataset.i].c=e.target.checked?1:0})
+}
+function rCfg(){
+  document.getElementById('t-config').innerHTML=`
+  <div class="cs"><h3>GUILD IDENTITY</h3>
+    <div class="cr"><span class="cl">Guild Name</span><input class="ci" id="cf-gn" value="${CFG.guildName}"></div>
+    <div class="cr"><span class="cl">Your Display Name</span><input class="ci" id="cf-un" value="${CFG.userName}"></div>
+    <div class="cr"><span class="cl">Your Rank Title</span><input class="ci" id="cf-ur" value="${CFG.userRank}"></div></div>
+  <div class="cs"><h3>XP SETTINGS</h3>
+    <div class="cr"><span class="cl">XP per Approved</span><input class="ci" type="number" id="cf-xa" value="${CFG.xpApprove}" style="width:80px"></div>
+    <div class="cr"><span class="cl">XP per Flagged</span><input class="ci" type="number" id="cf-xf" value="${CFG.xpFlag}" style="width:80px"></div>
+    <div class="cr"><span class="cl">XP per Rejected</span><input class="ci" type="number" id="cf-xr" value="${CFG.xpReject}" style="width:80px"></div>
+    <div class="cr"><span class="cl">XP per Level (base)</span><input class="ci" type="number" id="cf-xl" value="${CFG.xpPerLvl}" style="width:80px"></div></div>
+  <div class="cs"><h3>DISPLAY</h3>
+    <div class="cr"><span class="cl">CRT Scanlines</span><input type="checkbox" class="fcb" id="cf-sc" ${CFG.scanlines?'checked':''} style="width:18px;height:18px"></div></div>
+  <div style="margin-top:8px;text-align:right"><button class="btn btn-p" id="b-scfg">SAVE CONFIG</button></div>`;
+  document.getElementById('b-scfg').onclick=()=>{
+    CFG.guildName=document.getElementById('cf-gn').value;CFG.userName=document.getElementById('cf-un').value;
+    CFG.userRank=document.getElementById('cf-ur').value;CFG.xpApprove=+document.getElementById('cf-xa').value||25;
+    CFG.xpFlag=+document.getElementById('cf-xf').value||10;CFG.xpReject=+document.getElementById('cf-xr').value||5;
+    CFG.xpPerLvl=+document.getElementById('cf-xl').value||100;CFG.scanlines=document.getElementById('cf-sc').checked;
+    applyCfg();renderAll()}
+}
+function applyCfg(){
+  document.getElementById('h-title').textContent=CFG.guildName;document.getElementById('u-name').textContent=CFG.userName;
+  document.getElementById('u-rank').textContent=CFG.userRank;
+  document.body.style.setProperty('--scanline',CFG.scanlines?'rgba(0,255,65,0.03)':'transparent')
+}
+function updStats(){
+  const a=allAg(S.agents);document.getElementById('s-ag').textContent=a.length;
+  document.getElementById('s-cm').textContent=S.commits;document.getElementById('s-fl').textContent=S.flagged;
+  document.getElementById('s-er').textContent=a.filter(x=>x.status==='error').length;document.getElementById('s-gxp').textContent=S.gxp
+}
+function renderAll(){rList();rChart();rTerm();rProf();rOv();rFiles();updStats();applyCfg()}
+
+// ===== TABS =====
+document.querySelectorAll('.tab').forEach(tab=>tab.onclick=()=>{
+  document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));tab.classList.add('active');S.tab=tab.dataset.tab;
+  ['chart','terminal','profile','files','config'].forEach(t=>{
+    const el=document.getElementById('t-'+t);
+    if(t==='terminal'){el.classList.toggle('vis',S.tab===t);el.style.display=S.tab===t?'flex':'none'}
+    else if(t==='profile'||t==='files'||t==='config'){el.classList.toggle('vis',S.tab===t);el.style.display=S.tab===t?'flex':'none'}
+    else el.style.display=S.tab===t?'flex':'none'});
+  if(S.tab==='config')rCfg();if(S.tab==='profile')rProf()});
+
+// ===== SUMMON =====
+let ss={race:null,gender:null,cls:null};
+function buildGrid(cid,items,key){
+  const g=document.getElementById(cid);g.innerHTML=items.map(x=>`<div class="copt" data-id="${x.id}"><div class="copt-i">${x.i}</div><div class="copt-l">${x.l}</div></div>`).join('');
+  g.querySelectorAll('.copt').forEach(o=>o.onclick=()=>{g.querySelectorAll('.copt').forEach(x=>x.classList.remove('sel'));o.classList.add('sel');ss[key]=o.dataset.id;updPrev()})
+}
+function updPrev(){
+  const race=RACES.find(r=>r.id===ss.race),gen=GENDERS.find(g=>g.id===ss.gender),cls=CLASSES.find(c=>c.id===ss.cls),nm=document.getElementById('n-name').value||'Unnamed';
+  document.getElementById('pv-i').textContent=race?race.i:'❓';document.getElementById('pv-n').textContent=nm;
+  document.getElementById('pv-d').textContent=`${gen?.l||'?'} ${race?.l||'?'} ${cls?.l||'?'} — ${cls?.d||''}`;
+  document.getElementById('pv-t').innerHTML=(race?.t||[]).map(t=>`<span class="trait">${t}</span>`).join('')
+}
+document.getElementById('n-name').oninput=updPrev;
+document.getElementById('b-rand').onclick=()=>{
+  const r=pick(RACES),g=pick(GENDERS),c=pick(CLASSES);ss={race:r.id,gender:g.id,cls:c.id};
+  document.getElementById('n-name').value=pick(RNAMES);
+  ['g-race','g-gender','g-class'].forEach(id=>document.getElementById(id).querySelectorAll('.copt').forEach(o=>o.classList.remove('sel')));
+  document.querySelector(`#g-race [data-id="${r.id}"]`)?.classList.add('sel');
+  document.querySelector(`#g-gender [data-id="${g.id}"]`)?.classList.add('sel');
+  document.querySelector(`#g-class [data-id="${c.id}"]`)?.classList.add('sel');updPrev()
+};
+function openSummon(){
+  ss={race:null,gender:null,cls:null};document.getElementById('n-name').value='';document.getElementById('n-task').value='';
+  buildGrid('g-race',RACES,'race');buildGrid('g-gender',GENDERS,'gender');buildGrid('g-class',CLASSES,'cls');
+  const ps=document.getElementById('n-parent');ps.innerHTML='<option value="">— None (top-level) —</option>';
+  S.agents.forEach(a=>ps.innerHTML+=`<option value="${a.id}">${a.name}</option>`);
+  updPrev();document.getElementById('m-summon').classList.add('vis');document.getElementById('n-name').focus()
+}
+document.getElementById('btn-summon').onclick=openSummon;
+document.getElementById('user-badge').onclick=()=>document.querySelector('[data-tab="config"]').click();
+document.getElementById('b-cs').onclick=()=>document.getElementById('m-summon').classList.remove('vis');
+document.getElementById('b-cf').onclick=()=>{
+  const nm=document.getElementById('n-name').value.trim();if(!nm)return;
+  const ag={id:gid(),name:nm,race:ss.race||'human',gender:ss.gender||'neutral',cls:ss.cls||'warrior',status:'running',task:document.getElementById('n-task').value.trim()||'Awaiting orders...',xp:0,ch:[]};
+  const pid=document.getElementById('n-parent').value;
+  if(pid){const p=findAg(pid,S.agents);if(p)p.ch.push(ag);else S.agents.push(ag)}else S.agents.push(ag);
+  document.getElementById('m-summon').classList.remove('vis');S.aid=ag.id;renderAll()
+};
+
+// ===== RENAME =====
+let rnId=null;
+function openRn(id){const a=findAg(id,S.agents);if(!a)return;rnId=id;document.getElementById('rn-cur').textContent=a.name;document.getElementById('rn-inp').value=a.name;document.getElementById('m-rename').classList.add('vis');document.getElementById('rn-inp').focus();document.getElementById('rn-inp').select()}
+document.getElementById('b-cr').onclick=()=>document.getElementById('m-rename').classList.remove('vis');
+document.getElementById('b-rn').onclick=()=>{const nm=document.getElementById('rn-inp').value.trim();if(!nm||!rnId)return;const a=findAg(rnId,S.agents);if(a)a.name=nm;document.getElementById('m-rename').classList.remove('vis');renderAll()};
+
+// ===== CMD BAR =====
+document.getElementById('cmd').onkeydown=e=>{
+  if(e.key!=='Enter')return;const raw=e.target.value.trim(),cmd=raw.toLowerCase();e.target.value='';
+  if(cmd==='help')alert(`CODERS GUILD — Commands:\n\n  summon        Open summon dialog\n  status        All agent statuses\n  rename        Rename selected agent\n  banish        Remove selected agent\n  war-table     Org chart\n  terminal      Terminal view\n  profile       Agent profile\n  armoury       File access\n  config        Settings\n  xp <amount>   Grant XP to selected\n  help          This message`);
+  else if(cmd==='summon')openSummon();
+  else if(cmd==='war-table'||cmd==='chart')document.querySelector('[data-tab="chart"]').click();
+  else if(cmd==='terminal')document.querySelector('[data-tab="terminal"]').click();
+  else if(cmd==='profile')document.querySelector('[data-tab="profile"]').click();
+  else if(cmd==='armoury'||cmd==='files')document.querySelector('[data-tab="files"]').click();
+  else if(cmd==='config')document.querySelector('[data-tab="config"]').click();
+  else if(cmd==='rename'){if(S.aid)openRn(S.aid)}
+  else if(cmd==='status'){const a=allAg(S.agents);alert('GUILD STATUS:\n\n'+a.map(x=>{const l=calcLvl(x.xp);return`  [${x.status.toUpperCase().padEnd(8)}] LV${l.l} ${x.name} — ${x.task}`}).join('\n'))}
+  else if(cmd.startsWith('xp ')){const amt=parseInt(cmd.split(' ')[1]);if(!isNaN(amt)&&S.aid){addXp(S.aid,amt);renderAll()}}
+  else if(cmd==='banish'&&S.aid){const a=findAg(S.aid,S.agents);if(a&&confirm(`Banish ${a.name}?`)){S.agents=S.agents.filter(x=>x.id!==S.aid);S.agents.forEach(x=>{if(x.ch)x.ch=x.ch.filter(c=>c.id!==S.aid)});S.aid=S.agents[0]?.id||null;renderAll()}}
+};
+
+// ===== TERMINAL BTNS =====
+document.getElementById('b-banish').onclick=()=>{if(!S.aid)return;const a=findAg(S.aid,S.agents);if(a&&confirm(`Banish ${a.name}?`)){S.agents=S.agents.filter(x=>x.id!==S.aid);S.agents.forEach(x=>{if(x.ch)x.ch=x.ch.filter(c=>c.id!==S.aid)});S.aid=S.agents[0]?.id||null;renderAll()}};
+document.getElementById('b-pause').onclick=()=>{const a=findAg(S.aid,S.agents);if(a){a.status=a.status==='paused'?'running':'paused';renderAll()}};
+document.getElementById('b-restart').onclick=()=>{const a=findAg(S.aid,S.agents);if(a){a.status='running';renderAll()}};
+
+// ===== LIVE SIM =====
+setInterval(()=>{
+  const names=allAg(S.agents).map(a=>a.name);
+  const commits=['refactor: extract validation middleware','feat: add batch processing','fix: null token metadata','docs: update API reference','test: settlement edge case','feat: implement rate limiter','fix: memory leak in listener'];
+  const vs=['ok','ok','ok','fl','ok'];const notes=['LGTM. Clean code.','Consider error boundaries.','Test coverage needed.','Potential memory leak — review.','Nice type guards.'];
+  const i=Math.floor(Math.random()*names.length),vi=Math.floor(Math.random()*vs.length);
+  const xp=vs[vi]==='ok'?CFG.xpApprove:vs[vi]==='fl'?CFG.xpFlag:CFG.xpReject;
+  const nr={agent:names[i],time:'just now',commit:commits[Math.floor(Math.random()*commits.length)],v:vs[vi],note:notes[vi],xp};
+  S.reviews.unshift(nr);if(S.reviews.length>20)S.reviews.pop();S.commits++;
+  if(nr.v==='fl')S.flagged++;
+  const ag=allAg(S.agents).find(a=>a.name===nr.agent);if(ag)addXp(ag.id,xp);
+  rOv();updStats();rList();rChart()
+},12000);
+
+// ===== INIT =====
+seed();renderAll();
+</script>
+</body>
+</html>
