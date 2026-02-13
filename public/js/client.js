@@ -112,7 +112,9 @@ function handleServerMessage(msg) {
       S.agents[msg.agent.id] = msg.agent;
       S.output[msg.agent.id] = S.output[msg.agent.id] || [];
       if (!S.aid) S.aid = msg.agent.id;
-      renderAll();
+      // Selective render — don't destroy terminal input
+      rList(); rChart(); updStats();
+      if (S.aid === msg.agent.id) { rTerm(); rProf(); }
       break;
 
     case 'agent_updated':
@@ -337,23 +339,27 @@ function rTerm() {
     document.getElementById('tm-out').innerHTML = '';
     return;
   }
-  document.getElementById('tm-p').textContent = portrait(a);
-  document.getElementById('tm-n').textContent = a.name;
-  const lv = calcLvl(a.xp), race = RACES.find(r => r.id === a.race), cls = CLASSES.find(c => c.id === a.cls);
-  document.getElementById('tm-s').innerHTML = `<span>LV${lv.l}</span> · <span>${race?.l || ''}</span> · <span>${cls?.l || ''}</span> · <span>${a.xp} XP</span>`;
-
-  // Update guild/party button
-  const gBtn = document.getElementById('b-toguild');
-  if ((a.location || 'party') === 'party') {
-    gBtn.textContent = '🏰 TO GUILD';
-  } else {
-    gBtn.textContent = '⚔ TO PARTY';
-  }
+  rTermHeader();
 
   const out = document.getElementById('tm-out');
+
+  // Preserve input value and focus across rebuild
+  const oldInp = document.getElementById('term-il');
+  const savedValue = oldInp ? oldInp.value : '';
+  const hadFocus = oldInp && document.activeElement === oldInp;
+
   const lines = S.output[a.id] || [];
   out.innerHTML = lines.map(l => renderTermLine(l)).join('') + renderInputLine();
   wireTermInput();
+
+  // Restore input state
+  const newInp = document.getElementById('term-il');
+  if (newInp && savedValue) {
+    newInp.value = savedValue;
+    newInp.style.width = Math.max(1, savedValue.length) + 'ch';
+  }
+  if (newInp && hadFocus) newInp.focus();
+
   out.scrollTop = out.scrollHeight;
 }
 
@@ -379,9 +385,13 @@ function renderInputLine() {
 function wireTermInput() {
   const inp = document.getElementById('term-il');
   if (!inp) return;
+  const inputLine = inp.closest('.tl-input');
   // Auto-size input to content so cursor follows text
   inp.style.width = '1ch';
   inp.oninput = () => { inp.style.width = Math.max(1, inp.value.length) + 'ch'; };
+  // Toggle focused class for cursor blink
+  inp.onfocus = () => { if (inputLine) inputLine.classList.add('focused'); };
+  inp.onblur = () => { if (inputLine) inputLine.classList.remove('focused'); };
   inp.onkeydown = (e) => {
     if (e.key === 'Enter') {
       const msg = inp.value.trim();
@@ -391,12 +401,13 @@ function wireTermInput() {
       wsSend({ type: 'send_message', agentId: S.aid, message: msg });
     }
   };
-  // Also focus when clicking anywhere in terminal output
+  // Focus input when clicking anywhere in terminal output
   const out = document.getElementById('tm-out');
-  out.onclick = (e) => {
-    if (e.target === out || e.target.closest('.tl')) {
-      inp.focus();
-    }
+  out.onmousedown = (e) => {
+    // Don't steal focus if user is selecting text
+    if (e.target.tagName === 'INPUT') return;
+    e.preventDefault();
+    inp.focus();
   };
 }
 
@@ -524,7 +535,17 @@ function updStats() {
   document.getElementById('s-gxp').textContent = S.stats.totalXp;
 }
 
-function renderAll() { rList(); rChart(); rTerm(); rProf(); rOv(); updStats(); applyCfg(); }
+function renderAll() {
+  rList(); rChart(); rOv(); updStats(); applyCfg();
+  // Preserve terminal input: only do full rTerm() if input is not focused
+  const inp = document.getElementById('term-il');
+  if (inp && document.activeElement === inp) {
+    // Input has focus — just update the header, don't destroy the input
+    rTermHeader(); rProf();
+  } else {
+    rTerm(); rProf();
+  }
+}
 
 // ===== TABS =====
 document.querySelectorAll('.tab').forEach(tab => tab.onclick = () => {
@@ -754,6 +775,14 @@ document.getElementById('cmd').onkeydown = e => {
     alert(`INVENTORY\n\nParty (shared):\n${partyInv.length ? partyInv.map(p => '  📦 ' + p).join('\n') : '  (empty)'}\n\n${a ? a.name : 'No agent selected'}:\n${agentInv.length ? agentInv.map(p => '  🎒 ' + p).join('\n') : '  (empty)'}`);
   }
 };
+
+// ===== AUTO-FOCUS on window activation =====
+window.addEventListener('focus', () => {
+  if (S.tab === 'terminal' && S.aid) {
+    const inp = document.getElementById('term-il');
+    if (inp) inp.focus();
+  }
+});
 
 // ===== INIT =====
 renderAll();

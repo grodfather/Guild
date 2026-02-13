@@ -49,6 +49,11 @@ export class AgentManager extends EventEmitter {
     seedAgentLog(agent);
     recalcTotalXp();
     this.emit('agentAdded', agent);
+    // Notify client about updated parent so child appears in the sidebar
+    if (agent.parentId) {
+      const parent = getAgent(agent.parentId);
+      if (parent) this.emit('agentUpdated', parent);
+    }
     updateGuildBoard();
 
     // Always start a worker — initializes the CLI session so the agent is ready
