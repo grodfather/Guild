@@ -4,7 +4,7 @@ import { CONFIG } from './config';
 import { getState, addReview, updateStats, getAgent } from './state';
 import { Review, ReviewVerdict } from './types';
 import { AgentManager } from './agent/manager';
-import { readAgentLogTail, getParentingGuidePath } from './agent/logs';
+import { readAgentLogTail, getParentingGuidePath, appendAgentLog } from './agent/logs';
 
 const REVIEW_PROMPT = `You are The Overseer — a code review oracle for the Coders Guild. You review every file change made by guild agents.
 
@@ -96,6 +96,7 @@ export async function reviewChange(
     };
 
     addReview(review);
+    appendAgentLog(agent, `Overseer review [${verdict.toUpperCase()}]: ${parsed.note.slice(0, 100)}`);
 
     const stats = { ...state.stats, commits: state.stats.commits + 1 };
     if (verdict === 'fl') stats.flagged++;
@@ -156,6 +157,7 @@ export function startOverseerTrapCheck(manager: AgentManager, broadcast: (msg: a
 
         if (result.trapped) {
           console.log(`[Overseer] 🪤 ${agent.name} may be caught in a trap: ${result.reason}`);
+          appendAgentLog(agent, `Overseer trap check: TRAPPED — ${result.reason || 'looping behaviour detected'}`);
           manager.trapAgent(agent.id, result.reason || 'Overseer detected looping behaviour');
           broadcast({
             type: 'review_added',

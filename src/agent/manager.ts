@@ -3,7 +3,7 @@ import { Agent, AgentConfig, AgentStatus, OutputLine } from '../types';
 import { AgentWorker } from './worker';
 import { getState, setAgent, removeAgent, getAgent, recalcTotalXp } from '../state';
 import { CONFIG } from '../config';
-import { seedAgentLog } from './logs';
+import { seedAgentLog, appendAgentLog, updateGuildBoard } from './logs';
 
 export interface ManagerEvents {
   agentAdded: (agent: Agent) => void;
@@ -49,6 +49,7 @@ export class AgentManager extends EventEmitter {
     seedAgentLog(agent);
     recalcTotalXp();
     this.emit('agentAdded', agent);
+    updateGuildBoard();
 
     // Always start a worker — initializes the CLI session so the agent is ready
     // If a real task is provided, it becomes the first prompt; otherwise just a greeting
@@ -75,9 +76,11 @@ export class AgentManager extends EventEmitter {
       this.banishAgent(childId);
     }
 
+    appendAgentLog(agent, 'Banished from the guild');
     removeAgent(agentId);
     recalcTotalXp();
     this.emit('agentRemoved', agentId);
+    updateGuildBoard();
     return true;
   }
 
@@ -137,6 +140,7 @@ export class AgentManager extends EventEmitter {
 
     agent.task = task;
     setAgent(agent);
+    appendAgentLog(agent, `Task assigned: ${task.slice(0, 120)}`);
 
     const worker = this.workers.get(agentId);
     if (worker) {
@@ -146,6 +150,7 @@ export class AgentManager extends EventEmitter {
     }
 
     this.emit('agentUpdated', agent);
+    updateGuildBoard();
     return true;
   }
 
@@ -192,7 +197,9 @@ export class AgentManager extends EventEmitter {
     agent.location = 'guild';
     agent.status = 'idle';
     setAgent(agent);
+    appendAgentLog(agent, 'Moved to guild hall (resting)');
     this.emit('agentUpdated', agent);
+    updateGuildBoard();
     return true;
   }
 
@@ -202,7 +209,9 @@ export class AgentManager extends EventEmitter {
 
     agent.location = 'party';
     setAgent(agent);
+    appendAgentLog(agent, 'Returned to active party');
     this.emit('agentUpdated', agent);
+    updateGuildBoard();
     return true;
   }
 
@@ -275,12 +284,14 @@ export class AgentManager extends EventEmitter {
 
     agent.status = 'trapped';
     setAgent(agent);
+    appendAgentLog(agent, `TRAPPED: ${reason}`);
     this.emit('agentOutput', agentId, {
       type: 'warning',
       text: `🪤 ${agent.name} may be caught in a trap: ${reason}`,
       timestamp: Date.now(),
     });
     this.emit('agentUpdated', agent);
+    updateGuildBoard();
     return true;
   }
 
@@ -317,6 +328,8 @@ export class AgentManager extends EventEmitter {
         a.status = status;
         setAgent(a);
         this.emit('agentUpdated', a);
+        appendAgentLog(a, `Status: ${previousStatus} → ${status}`);
+        updateGuildBoard();
 
         // Award XP on turn completion (running -> idle or needs_input)
         if (previousStatus === 'running' && (status === 'idle' || status === 'needs_input')) {
@@ -330,6 +343,7 @@ export class AgentManager extends EventEmitter {
               text: `+${xpAmount} XP (turn completed)`,
               timestamp: Date.now(),
             });
+            appendAgentLog(a, `+${xpAmount} XP (turn completed, total: ${xpResult.newXp})`);
           }
         }
       }

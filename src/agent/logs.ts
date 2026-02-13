@@ -98,6 +98,98 @@ export function getParentingGuidePath(): string {
   return path.join(OVERSEER_DIR, 'parenting_guide.md');
 }
 
+/** Append a timestamped entry to an agent's activity log */
+export function appendAgentLog(agent: Agent, entry: string): void {
+  const logPath = getAgentLogPath(agent);
+  const timestamp = new Date().toISOString();
+  const line = `\n- [${timestamp}] ${entry}`;
+
+  try {
+    if (!fs.existsSync(logPath)) {
+      seedAgentLog(agent);
+    }
+    fs.appendFileSync(logPath, line, 'utf-8');
+  } catch (err: any) {
+    console.error(`[Logs] Failed to append to ${agent.name}'s log:`, err.message);
+  }
+}
+
+/** Update the guild board with all active agents and their status */
+export function updateGuildBoard(): void {
+  const state = getState();
+  const agents = Object.values(state.agents);
+  const now = new Date().toISOString();
+
+  const lines: string[] = [
+    '# Guild Board',
+    `_Last updated: ${now}_`,
+    '',
+    '## Active Roster',
+    '',
+    '| Agent | Class | Status | Task | Parent |',
+    '|-------|-------|--------|------|--------|',
+  ];
+
+  const partyAgents = agents.filter(a => a.location === 'party');
+  const guildAgents = agents.filter(a => a.location === 'guild');
+
+  for (const agent of partyAgents) {
+    const parent = agent.parentId ? getAgent(agent.parentId) : null;
+    const parentCol = parent ? parent.name : '—';
+    const taskSnippet = agent.task.length > 60 ? agent.task.slice(0, 57) + '...' : agent.task;
+    lines.push(`| ${agent.name} | ${agent.cls} | ${agent.status} | ${taskSnippet} | ${parentCol} |`);
+  }
+
+  if (partyAgents.length === 0) {
+    lines.push('| _(no active agents)_ | | | | |');
+  }
+
+  // Team structure section
+  const topLevel = partyAgents.filter(a => !a.parentId);
+  if (topLevel.some(a => a.children.length > 0)) {
+    lines.push('');
+    lines.push('## Team Structure');
+    lines.push('');
+    for (const parent of topLevel) {
+      if (parent.children.length === 0) continue;
+      lines.push(`- **${parent.name}** (${parent.cls})`);
+      for (const childId of parent.children) {
+        const child = getAgent(childId);
+        if (child) {
+          lines.push(`  - ${child.name} (${child.cls}) [${child.status}]`);
+        }
+      }
+    }
+  }
+
+  // Guild hall (archived) section
+  if (guildAgents.length > 0) {
+    lines.push('');
+    lines.push('## Guild Hall (Resting)');
+    lines.push('');
+    for (const agent of guildAgents) {
+      lines.push(`- ${agent.name} (${agent.cls}) — ${agent.xp} XP`);
+    }
+  }
+
+  lines.push('');
+
+  const boardPath = path.join(CONFIG.workspaceRoot, 'guild_board.md');
+  try {
+    if (!fs.existsSync(CONFIG.workspaceRoot)) {
+      fs.mkdirSync(CONFIG.workspaceRoot, { recursive: true });
+    }
+    fs.writeFileSync(boardPath, lines.join('\n'), 'utf-8');
+  } catch (err: any) {
+    console.error('[Logs] Failed to update guild board:', err.message);
+  }
+}
+
+/** Returns path to the guild board */
+export function getGuildBoardPath(): string {
+  return path.join(CONFIG.workspaceRoot, 'guild_board.md');
+}
+
 /** Create log if it doesn't exist (for backfilling existing agents on startup) */
 export function ensureAgentLog(agent: Agent): void {
   const logPath = getAgentLogPath(agent);

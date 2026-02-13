@@ -1,7 +1,7 @@
 import fs from 'fs';
 import { ClassId, RaceId, Agent } from '../types';
 import { getState, getAgent } from '../state';
-import { getAgentLogPath, buildChildrenStatusSummary, getParentingGuidePath } from './logs';
+import { getAgentLogPath, buildChildrenStatusSummary, getParentingGuidePath, getGuildBoardPath } from './logs';
 
 const CLASS_PROMPTS: Record<ClassId, string> = {
   warrior: 'You are a WARRIOR — your specialty is building and shipping code. You are direct, efficient, and action-oriented. You write production-quality code and get things done fast. When given a task, you dive straight into implementation.',
@@ -56,6 +56,13 @@ export function buildSystemPromptAppend(agent: Agent): string {
   lines.push(`- Your activity log is at: ${logPath}`);
   lines.push('- Update it with progress as you work (append entries under "## Activity Log")');
   lines.push('- Other agents and the Guild Master can read your log');
+
+  // --- Guild board awareness (ALL agents) ---
+  const guildBoardPath = getGuildBoardPath();
+  lines.push('');
+  lines.push('GUILD BOARD: ' + guildBoardPath);
+  lines.push('- Lists all active guild members and their tasks');
+  lines.push('- Check this to coordinate with other agents and avoid duplicate work');
 
   const hasChildren = agent.children && agent.children.length > 0;
   const isChild = !!agent.parentId;
